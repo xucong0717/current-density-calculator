@@ -1,26 +1,72 @@
+import sys
+import os
+
 from kivy.app import App
 from kivy.uix.boxlayout import BoxLayout
 from kivy.uix.label import Label
 from kivy.uix.textinput import TextInput
 from kivy.uix.button import Button
+from kivy.core.window import Window
+from kivy.resources import resource_add_path
+
+# ---------- 字体：仅 Windows 需要手动加载中文字体 ----------
+CHINESE_FONT = None
+
+if sys.platform == 'win32':
+    font_dir = r"C:\Windows\Fonts"
+    # 打包成 exe 后，字体可能被 --add-data 放在临时根目录
+    if getattr(sys, 'frozen', False):
+        resource_add_path(sys._MEIPASS)
+        CHINESE_FONT = "msyh.ttc"
+    elif os.path.exists(font_dir):
+        resource_add_path(font_dir)
+        for name in ("msyh.ttc", "msyh.ttf", "simhei.ttf", "simsun.ttc"):
+            if os.path.exists(os.path.join(font_dir, name)):
+                CHINESE_FONT = name
+                break
+
+# Android / iOS 用系统默认字体，本身就支持中文，不用设置
 
 
 class CurrentDensityApp(App):
     def build(self):
+        self.title = "电流密度计算器"
+
+        # 配色：Windows 浅底黑字，Android 深底白字
+        if sys.platform == 'win32':
+            Window.clearcolor = (0.93, 0.93, 0.93, 1)
+            text_color = (0, 0, 0, 1)
+        else:
+            Window.clearcolor = (0.1, 0.1, 0.1, 1)
+            text_color = (1, 1, 1, 1)
+
         layout = BoxLayout(orientation='vertical', padding=20, spacing=15)
 
-        self.length_input = TextInput(hint_text="长度 (μm)", multiline=False, font_size=22)
-        self.width_input = TextInput(hint_text="宽度 (μm)", multiline=False, font_size=22)
-        self.current_input = TextInput(hint_text="电流 (μA)", multiline=False, font_size=22)
+        def make_input(hint):
+            kwargs = dict(hint_text=hint, multiline=False, font_size=22)
+            if CHINESE_FONT:
+                kwargs['font_name'] = CHINESE_FONT
+            return TextInput(**kwargs)
 
-        self.result_label = Label(text="", font_size=18, color=(0, 0, 0, 1), halign="left")
+        self.length_input = make_input("长度 (μm)")
+        self.width_input = make_input("宽度 (μm)")
+        self.current_input = make_input("电流 (μA)")
+
+        label_kwargs = dict(text="", font_size=18, color=text_color, halign="left")
+        if CHINESE_FONT:
+            label_kwargs['font_name'] = CHINESE_FONT
+        self.result_label = Label(**label_kwargs)
         self.result_label.bind(size=self.result_label.setter('text_size'))
 
+        def make_button(text, callback):
+            kwargs = dict(text=text, on_press=callback, font_size=22)
+            if CHINESE_FONT:
+                kwargs['font_name'] = CHINESE_FONT
+            return Button(**kwargs)
+
         btn_layout = BoxLayout(size_hint_y=None, height=70, spacing=10)
-        calc_btn = Button(text="计算", on_press=self.calculate, font_size=22)
-        clear_btn = Button(text="清空", on_press=self.clear_all, font_size=22)
-        btn_layout.add_widget(calc_btn)
-        btn_layout.add_widget(clear_btn)
+        btn_layout.add_widget(make_button("计算", self.calculate))
+        btn_layout.add_widget(make_button("清空", self.clear_all))
 
         layout.add_widget(self.length_input)
         layout.add_widget(self.width_input)
